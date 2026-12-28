@@ -57,7 +57,7 @@ Copy-Item .env.example .env
 .\.venv\Scripts\python.exe -m uvicorn app.server:app --host 127.0.0.1 --port 8000
 ```
 
-`/api/chat` 用于前端实时对话，`/api/copilot/*` 提供可控工作流、审批和审计接口。未配置模型 Key 时，可控工作流仍可运行；交互式 `/api/chat` 需要在 `backend/.env` 中填写 OpenAI-compatible 模型配置。
+`/api/chat` 用于前端实时对话，`/api/copilot/*` 提供可控工作流、审批和审计接口。配置 OpenAI-compatible 模型时使用交互式 Tool Calling；未配置模型 Key 时，`/api/chat` 会自动降级到可控售后工作流，因此本地仍可直接演示。
 
 ### 2. 启动前端
 
@@ -147,7 +147,7 @@ cd backend
 
 当前结果：
 
-- `pytest`：8 项通过，覆盖事实查询、RAG 引用、追问、拒答、幂等审批、重复审批冲突、SSE 契约和评测集确定性。
+- `pytest`：9 项通过，覆盖事实查询、RAG 引用、追问、拒答、幂等审批、重复审批冲突、SSE 契约、无 Key 降级和评测集确定性。
 - 业务数据库验收：数据规模、19 项一致性规则和工具闭环通过。
 - RAG 验收：索引结构和政策检索用例通过。
 - 1,200 条确定性评测：路由准确率 100%、政策命中率 100%、引用覆盖率 100%、高风险护栏 100%、无依据拒答 100%。

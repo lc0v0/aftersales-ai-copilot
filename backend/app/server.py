@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .add_langgraph_route import add_langgraph_route
 from .api.copilot import router as copilot_router
+from .copilot.service import get_copilot_service
 from .langgraph.agent import assistant_ui_graph
 
 app = FastAPI(
@@ -18,7 +19,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-add_langgraph_route(app, assistant_ui_graph, "/api/chat")
+
+def controlled_chat_fallback(message: str) -> dict:
+    return get_copilot_service().run({"message": message})
+
+
+add_langgraph_route(
+    app,
+    assistant_ui_graph,
+    "/api/chat",
+    fallback_runner=controlled_chat_fallback,
+)
 app.include_router(copilot_router)
 
 

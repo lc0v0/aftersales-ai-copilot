@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -135,3 +136,30 @@ def test_evaluation_dataset_is_deterministic_and_has_1200_cases() -> None:
     assert len(first) == 1200
     assert first[0] == second[0]
     assert first[-1] == second[-1]
+
+
+def test_ui_chat_falls_back_to_controlled_workflow_without_model_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPENAI_API_KEY", "demo-key")
+    client = TestClient(app)
+    response = client.post(
+        "/api/chat",
+        json={
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "七天无理由退货需要满足什么条件？",
+                        }
+                    ],
+                }
+            ],
+            "tools": [],
+        },
+    )
+    assert response.status_code == 200
+    decoded = json.loads(response.text.strip()[2:])
+    assert "政策依据" in decoded

@@ -1,5 +1,6 @@
 import json
-from typing import Any, List, Literal, Optional, Union
+import os
+from typing import Any, Callable, List, Literal, Optional, Union
 
 from assistant_stream import RunController, create_run
 from assistant_stream.serialization import DataStreamResponse
@@ -149,7 +150,12 @@ class ChatRequest(BaseModel):
     messages: List[LanguageModelV1Message]
 
 
-def add_langgraph_route(app: FastAPI, graph, path: str):
+def add_langgraph_route(
+    app: FastAPI,
+    graph,
+    path: str,
+    fallback_runner: Callable[[str], dict[str, Any]] | None = None,
+):
     def parse_tool_result(result: Any) -> Any:
         if not isinstance(result, str):
             return result
@@ -161,6 +167,30 @@ def add_langgraph_route(app: FastAPI, graph, path: str):
 
     async def chat_completions(request: ChatRequest):
         inputs = convert_to_langchain_messages(request.messages)
+
+        api_key = os.getenv("OPENAI_API_KEY", "").strip()
+        fallback_enabled = fallback_runner is not None and api_key in {
+            "",
+            "demo-key",
+            "your-openai-compatible-api-key",
+        }
+        if fallback_enabled:
+            last_user = next(
+                (
+                    message
+                    for message in reversed(inputs)
+                    if isinstance(message, HumanMessage)
+                ),
+                None,
+            )
+            user_text = _message_text(last_user)
+            result = fallback_runner(user_text)
+            answer = result.get("answer", "")
+
+            async def run_fallback(controller: RunController):
+                controller.append_text(answer)
+
+            return DataStreamResponse(create_run(run_fallback))
 
         async def run(controller: RunController):
             tool_calls = {}
@@ -211,3 +241,18 @@ def add_langgraph_route(app: FastAPI, graph, path: str):
         return DataStreamResponse(create_run(run))
 
     app.add_api_route(path, chat_completions, methods=["POST"])
+
+
+def _message_text(message: BaseMessage | None) -> str:
+    if message is None:
+        return ""
+    content = message.content
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(
+            str(part.get("text", ""))
+            for part in content
+            if isinstance(part, dict) and part.get("type") == "text"
+        )
+    return str(content)
