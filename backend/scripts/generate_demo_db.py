@@ -18,6 +18,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 SEED = 20260514
+DEMO_DATE = "20260514"
 DB_PATH = Path(__file__).resolve().parent.parent / "app" / "data" / "demo_ecommerce.sqlite"
 SCHEMA_PATH = Path(__file__).resolve().parent.parent / "app" / "data" / "schema.sql"
 
@@ -500,7 +501,7 @@ def seed_orders(
     status_weights = [0.05, 0.10, 0.08, 0.12, 0.25, 0.30, 0.04, 0.03, 0.03]
 
     for idx in range(1, num + 1):
-        order_id = f"SO{datetime.now().strftime('%Y%m%d')}{idx:06d}"
+        order_id = f"SO{DEMO_DATE}{idx:06d}"
         customer_id = random.choice(customer_ids)
         order_status = random.choices(statuses, weights=status_weights, k=1)[0]
 
@@ -877,7 +878,7 @@ def seed_after_sales(
                 issue_type = random.choice(list(allowed))
 
         # Generate ticket ID
-        ticket_id = f"AS{datetime.now().strftime('%Y%m%d')}{idx + 1:06d}"
+        ticket_id = f"AS{DEMO_DATE}{idx + 1:06d}"
 
         # Determine flow and final status
         flow = STATUS_FLOWS.get(issue_type, ["已创建", "审核中", "已完结"])

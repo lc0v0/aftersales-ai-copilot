@@ -35,25 +35,29 @@ function WorkbenchSidebar() {
             售
           </div>
           <div>
-            <div className="text-xs font-semibold uppercase text-cyan-200">After-Sales Platform</div>
-            <h1 className="mt-1 text-xl font-semibold">并夕夕购物智能售后平台</h1>
+            <div className="text-xs font-semibold uppercase text-cyan-200">Aftersale Copilot</div>
+            <h1 className="mt-1 text-xl font-semibold">售后智能工作台</h1>
           </div>
         </div>
         <p className="mt-4 text-sm leading-6 text-slate-300">
-          面向中文电商售后的多工具 Agent，连接订单事实、售后决策与 RAG 政策知识库。
+          基于订单事实、RAG 证据核查与人工审批边界的电商售后 Agent。
         </p>
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center text-xs">
+        <div className="mt-4 grid grid-cols-2 gap-2 text-center text-xs">
           <div className="rounded-lg border border-white/10 bg-white/10 px-2 py-2">
-            <div className="font-semibold text-cyan-200">8+</div>
-            <div className="mt-1 text-slate-300">工具</div>
+            <div className="font-semibold text-cyan-200">SSE</div>
+            <div className="mt-1 text-slate-300">阶段进度</div>
           </div>
           <div className="rounded-lg border border-white/10 bg-white/10 px-2 py-2">
-            <div className="font-semibold text-emerald-200">20k</div>
-            <div className="mt-1 text-slate-300">订单</div>
+            <div className="font-semibold text-emerald-200">RAG</div>
+            <div className="mt-1 text-slate-300">证据引用</div>
           </div>
           <div className="rounded-lg border border-white/10 bg-white/10 px-2 py-2">
-            <div className="font-semibold text-amber-200">RAG</div>
-            <div className="mt-1 text-slate-300">政策</div>
+            <div className="font-semibold text-amber-200">HITL</div>
+            <div className="mt-1 text-slate-300">人工审批</div>
+          </div>
+          <div className="rounded-lg border border-white/10 bg-white/10 px-2 py-2">
+            <div className="font-semibold text-rose-200">AUDIT</div>
+            <div className="mt-1 text-slate-300">幂等审计</div>
           </div>
         </div>
       </div>
@@ -99,9 +103,9 @@ function WorkbenchSidebar() {
         </section>
 
         <section className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 shadow-sm">
-          <h2 className="text-sm font-semibold text-amber-950">数据提示</h2>
+          <h2 className="text-sm font-semibold text-amber-950">安全边界</h2>
           <p className="mt-1 text-xs leading-5 text-amber-900">
-            新数据库使用数字 SKU，例如 377。旧的 SKU2001 这类编号只适合旧 JSON 样例。
+            Agent 只提交待审批单，不直接退款、赔付或改动交易状态。
           </p>
         </section>
       </div>
@@ -120,10 +124,13 @@ function ThreadPanel() {
           </div>
           <div className="flex flex-wrap gap-2 text-xs">
             <span className="rounded-md bg-emerald-50 px-2 py-1 font-medium text-emerald-700">
-              SQLite 已接入
+              SQLite 事实层
             </span>
             <span className="rounded-md bg-cyan-50 px-2 py-1 font-medium text-cyan-700">
               RAG 政策检索
+            </span>
+            <span className="rounded-md bg-amber-50 px-2 py-1 font-medium text-amber-700">
+              人工审批边界
             </span>
           </div>
         </div>
@@ -157,18 +164,18 @@ function EmptyState() {
             选择一个售后场景，启动决策链路
           </h3>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-            样例覆盖订单物流、手机号校验、库存、退款资格、RAG 政策和工单闭环。
+            样例覆盖订单事实、退款资格、RAG 引用、异常降级和人工审批闭环。
           </p>
         </div>
         <div className="grid border-t border-slate-100 bg-slate-50 text-xs text-slate-600 md:grid-cols-3">
           <div className="px-5 py-3">
-            <span className="font-semibold text-slate-950">Step 1</span> 查询事实
+            <span className="font-semibold text-slate-950">Step 1</span> 核验事实
           </div>
           <div className="border-t border-slate-100 px-5 py-3 md:border-l md:border-t-0">
-            <span className="font-semibold text-slate-950">Step 2</span> 解释政策
+            <span className="font-semibold text-slate-950">Step 2</span> 证据核查
           </div>
           <div className="border-t border-slate-100 px-5 py-3 md:border-l md:border-t-0">
-            <span className="font-semibold text-slate-950">Step 3</span> 创建工单
+            <span className="font-semibold text-slate-950">Step 3</span> 人工审批
           </div>
         </div>
       </div>

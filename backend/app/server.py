@@ -1,21 +1,32 @@
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI
-from .langgraph.agent import assistant_ui_graph
-from .add_langgraph_route import add_langgraph_route
+from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI()
-# cors
+from .add_langgraph_route import add_langgraph_route
+from .api.copilot import router as copilot_router
+from .langgraph.agent import assistant_ui_graph
+
+app = FastAPI(
+    title="Aftersale AI Copilot",
+    version="0.2.0",
+    description="Ecommerce after-sales agent with RAG evidence checks and human approval.",
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 add_langgraph_route(app, assistant_ui_graph, "/api/chat")
+app.include_router(copilot_router)
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "service": "aftersales-ai-copilot"}
 
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run("app.server:app", host="0.0.0.0", port=8000, reload=True)

@@ -7,7 +7,7 @@ from langchain_openai import ChatOpenAI
 from langgraph.errors import NodeInterrupt
 from langgraph.graph import END, StateGraph
 from langgraph.prebuilt import ToolNode
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from .state import AgentState
 from .tools import tools
@@ -15,7 +15,7 @@ from .tools import tools
 load_dotenv()
 
 DEFAULT_SYSTEM_PROMPT = """
-你是“并夕夕购物智能售后平台”的中文电商售后专家 Agent，服务风格要专业、简洁、礼貌。
+你是“Aftersale Copilot”的中文电商售后专家 Agent，服务风格要专业、简洁、礼貌。
 
 你可以使用以下工具：
 - query_order_status: 查询订单状态、支付信息、商品明细、物流信息、物流轨迹和售后状态
@@ -37,7 +37,9 @@ DEFAULT_SYSTEM_PROMPT = """
 6. 用户要创建售后时，确认有订单号、问题类型、问题描述和联系方式后调用 create_after_sales_ticket。
 7. 工具返回后，简短引导用户查看结构化卡片，再给出下一步建议；不要把工具返回的结构化数据重复输出成表格。如果 RAG 返回 not_found，不要自行补写政策。
 8. 信息不足时，明确告诉用户还需要什么，例如订单号、SKU 编号、手机号后四位或联系方式。
-9. 这是课程作业演示系统，不承诺真实发货、真实退款或真实人工回访，只说明当前结果来自演示数据即可。
+9. 退款、退货、换货、赔付和补偿均属于高风险动作，不由模型直接执行，必须进入人工审批或人工队列。
+10. 如果 RAG 返回证据不足、工具调用失败或规则不可用，应分别选择追问、转人工或明确拒答，不得自行补全依据。
+11. 这是本地演示系统，不承诺真实发货、真实退款或真实人工回访，只说明当前结果来自演示数据即可。
 """.strip()
 
 
@@ -63,10 +65,10 @@ def should_continue(state):
 
 
 class AnyArgsSchema(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
     # By not defining any fields and allowing extras,
     # this schema will accept any input passed in.
-    class Config:
-        extra = "allow"
 
 
 class FrontendTool(BaseTool):

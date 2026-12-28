@@ -1,273 +1,186 @@
-# 并夕夕购物智能售后平台
+# Aftersale Copilot
 
-这是一个面向中文电商售后场景的 AI Agent 课程作业 Demo。项目使用 Next.js + assistant-ui 构建前端工作台，FastAPI + LangGraph 编排后端 Agent，并结合 SQLite 演示数据库与本地 RAG 知识库，模拟“订单事实查询、售后政策解释、工单创建与进度跟踪”的完整流程。
+面向中文电商售后场景的 AI Agent 项目。系统把订单、物流、库存、退款规则与售后政策接入可控工作流，并用证据核查、异常降级、人工审批、幂等控制和审计日志约束模型输出。
 
-## 项目能力
+项目包含 FastAPI 后端、Next.js 工作台、20,000 条合成订单数据、本地 FTS5 RAG 知识库、SSE 阶段进度流，以及 1,200 条可复现评测集。
 
-- 查询订单状态、支付信息、商品明细、物流轨迹
-- 查询商品/SKU 库存、仓库、补货时间
-- 基于订单事实做退款资格预判断
-- 创建售后工单，查询工单流转、退款、换货、补偿记录
-- 通过本地 RAG 知识库检索售后政策、所需凭证、处理时效和例外情况
-- 提供演示数据库生成脚本、RAG 索引构建脚本和验收脚本
+## 核心能力
+
+- **结构化事实优先**：订单、物流、库存、退款资格和工单状态来自 SQLite 业务工具，不由模型自行生成。
+- **RAG 与证据核查**：检索 14 份政策/SOP 文档，返回引用片段；无足够依据时追问、明确拒答或转人工。
+- **可控工作流**：LangGraph 编排意图识别、事实查询、政策检索、证据判断、审批边界和回复生成。
+- **高风险动作隔离**：Agent 只能创建 `pending` 审批单，退款、退货、换货、赔付和补偿不直接执行。
+- **幂等与审计**：审批单使用幂等键去重；审批、驳回和创建动作写入 SQLAlchemy 管理的审计表。
+- **SSE 阶段进度**：`/api/copilot/chat/stream` 推送 `session`、`stage`、`message_delta` 和 `done` 事件。
+- **异常降级**：区分缺少信息、身份校验失败、知识库无结果和工具失败，并分别进入追问、拒答或人工队列。
+
+## 架构
+
+```mermaid
+flowchart LR
+    UI[Next.js 工作台] --> CHAT[FastAPI /api/chat]
+    UI --> EVENT[FastAPI SSE /api/copilot/chat/stream]
+    CHAT --> LG[LangGraph]
+
+    EVENT --> TRIAGE[意图与信息补全]
+    TRIAGE --> FACT[订单 / 物流 / 工单事实工具]
+    FACT --> RULE[退款资格规则]
+    TRIAGE --> RAG[售后政策 FTS5 RAG]
+    RAG --> EVIDENCE[证据充分性判定]
+    RULE --> EVIDENCE
+    EVIDENCE -->|不足| FALLBACK[追问 / 拒答 / 转人工]
+    EVIDENCE -->|充分| APPROVAL[高风险动作审批边界]
+    APPROVAL --> REPLY[结构化回复]
+    APPROVAL --> DB[(SQLAlchemy: 会话 / 审批 / 审计)]
+    FACT --> DATA[(SQLite 演示业务库)]
+    RAG --> INDEX[(RAG 索引)]
+```
 
 ## 技术栈
 
-```text
-frontend/
-  Next.js 15
-  React 18
-  assistant-ui
-  Tailwind CSS
+Python 3.12、FastAPI、LangGraph、LangChain Core、SQLAlchemy、SQLite FTS5、Pydantic、SSE、Next.js 15、React 18、assistant-ui、TypeScript、pytest、Docker。
 
-backend/
-  Python 3.11
-  FastAPI
-  LangGraph
-  LangChain OpenAI-compatible model client
-  SQLite demo database
-  SQLite FTS RAG index
-```
+## 本地运行
 
-## 目录结构
+### 1. 启动后端
 
-```text
-assistant-ui-langgraph-fastapi/
-├─ backend/
-│  ├─ app/
-│  │  ├─ data/          # schema、数据模型文档、演示问题；SQLite 文件本地生成或拷贝
-│  │  ├─ langgraph/     # Agent、工具、RAG 检索逻辑
-│  │  └─ rag_docs/      # official + internal Markdown 知识库
-│  └─ scripts/          # 生成数据库、构建 RAG 索引、验收脚本
-├─ frontend/
-│  ├─ app/
-│  └─ components/       # assistant-ui 工作台组件
-└─ README.md
-```
+PowerShell:
 
-## 环境要求
-
-- Python 3.11
-- Node.js 20+
-- Poetry
-- pnpm 推荐；npm 也可以
-- 一个 OpenAI-compatible Chat Completions 模型接口
-
-## 环境变量
-
-后端在 `backend/.env` 中配置模型接口，可参考 `backend/.env.example`：
-
-```env
-OPENAI_API_KEY=your-openai-compatible-api-key
-OPENAI_BASE_URL=https://your-openai-compatible-endpoint/v1
-OPENAI_MODEL=deepseek-chat
-OPENAI_TEMPERATURE=0.2
-```
-
-前端在 `frontend/.env.local` 中配置聊天接口，可参考 `frontend/.env.local.example`：
-
-```env
-NEXT_PUBLIC_API_URL=http://localhost:8000/api/chat
-```
-
-## 运行方式 A：从脚本生成数据
-
-适合第一次完整复现项目，或者没有拿到现成 SQLite 文件的情况。
-
-### 1. 安装后端依赖
-
-```bash
+```powershell
 cd backend
-poetry install
+uv venv --python 3.12 .venv
+uv pip install --python .venv\Scripts\python.exe -r requirements.txt
+Copy-Item .env.example .env
+
+.\.venv\Scripts\python.exe scripts\generate_demo_db.py
+.\.venv\Scripts\python.exe scripts\build_rag_index.py
+.\.venv\Scripts\python.exe -m uvicorn app.server:app --host 127.0.0.1 --port 8000
 ```
 
-### 2. 生成演示数据库
+`/api/chat` 用于前端实时对话，`/api/copilot/*` 提供可控工作流、审批和审计接口。未配置模型 Key 时，可控工作流仍可运行；交互式 `/api/chat` 需要在 `backend/.env` 中填写 OpenAI-compatible 模型配置。
 
-```bash
-poetry run python scripts/generate_demo_db.py
-```
+### 2. 启动前端
 
-生成文件：
-
-```text
-backend/app/data/demo_ecommerce.sqlite
-```
-
-### 3. 构建 RAG 索引
-
-```bash
-poetry run python scripts/build_rag_index.py
-```
-
-该脚本会读取：
-
-```text
-backend/app/rag_docs/official/
-backend/app/rag_docs/internal/
-```
-
-生成文件：
-
-```text
-backend/app/data/rag_index.sqlite
-```
-
-### 4. 验收数据和 RAG
-
-```bash
-poetry run python scripts/check_demo_db.py
-poetry run python scripts/check_rag.py
-```
-
-## 运行方式 B：直接使用组内共享数据
-
-适合组内成员已经拿到以下文件的情况，可以省略“生成数据库”和“构建 RAG 索引”两个步骤：
-
-```text
-demo_ecommerce.sqlite
-rag_index.sqlite
-```
-
-把这两个文件放到：
-
-```text
-backend/app/data/demo_ecommerce.sqlite
-backend/app/data/rag_index.sqlite
-```
-
-然后只需要安装依赖并启动服务：
-
-```bash
-cd backend
-poetry install
-poetry run python scripts/check_demo_db.py --skip-tools
-poetry run python scripts/check_rag.py
-poetry run python -m app.server
-```
-
-如果只是快速跑 Demo，也可以先跳过两个验收脚本，直接启动后端。遇到查询失败时，再确认这两个 SQLite 文件是否放在正确目录。
-
-## 启动后端
-
-```bash
-cd backend
-poetry run python -m app.server
-```
-
-默认地址：
-
-```text
-http://localhost:8000
-http://localhost:8000/api/chat
-```
-
-## 启动前端
-
-推荐 pnpm：
-
-```bash
+```powershell
 cd frontend
 pnpm install
 pnpm dev
 ```
 
-也可以使用 npm：
+打开 <http://localhost:3000>，后端 Swagger 文档位于 <http://localhost:8000/docs>。
 
-```bash
-cd frontend
-npm install
-npm run dev
+### 3. Docker Compose
+
+```powershell
+docker compose up --build
 ```
 
-默认前端地址：
-
-```text
-http://localhost:3000
-```
+前端地址为 <http://localhost:3000>，后端地址为 <http://localhost:8000>。
 
 ## 演示问题
 
-打开前端后，可以直接测试：
-
 ```text
-帮我查一下订单 SO20260514000023 的物流状态
-帮我查订单 SO20260514000023，手机号后四位是 2315
-SKU 编号 377 现在还有库存吗，什么时候补货？
-订单 SO20260514000002 还没发货，能不能直接退款？
+帮我查订单 SO20260514000023 的物流状态
 七天无理由退货需要满足什么条件？
-查一下工单 AS20260514000002 处理到哪一步了？
-帮我为订单 SO20260514000026 创建一个质量问题工单，耳机右耳有杂音，手机号是 13800001234
+订单 SO20260514000002 还没发货，我想申请退款
+查一下工单 AS20260514000002 处理到哪一步了
+火星仓库的星际退货政策是什么？
 ```
 
-更多测试问题见：
+第三类高风险诉求会生成 `pending` 审批单，不会直接退款。第五类问题会被证据核查拦截并明确拒答。
+
+## 可控工作流 API
+
+### 非流式调用
+
+```powershell
+$body = @{
+  message = "订单 SO20260514000002 还没发货，我想申请退款"
+  idempotency_key = "demo-refund-001"
+} | ConvertTo-Json
+
+Invoke-RestMethod `
+  -Method Post `
+  -Uri http://127.0.0.1:8000/api/copilot/chat `
+  -ContentType application/json `
+  -Body $body
+```
+
+### SSE 调用
+
+```powershell
+curl.exe -N -X POST http://127.0.0.1:8000/api/copilot/chat/stream `
+  -H "Content-Type: application/json" `
+  -d "{\"message\":\"七天无理由退货需要满足什么条件？\"}"
+```
+
+### 审批接口
 
 ```text
-backend/app/data/DEMO_QUERIES.md
+GET  /api/copilot/proposals?status=pending
+POST /api/copilot/proposals/{proposal_id}/approve
+POST /api/copilot/proposals/{proposal_id}/reject
+GET  /api/copilot/sessions/{session_id}
+GET  /api/copilot/metrics
 ```
 
-## 当前工具
+审批请求体：
 
-后端 Agent 当前注册的主要工具：
+```json
+{
+  "reviewer": "qa-reviewer",
+  "note": "已核对订单事实与政策依据"
+}
+```
 
-- `query_order_status`
-- `query_product_inventory`
-- `evaluate_refund_eligibility`
-- `create_after_sales_ticket`
-- `query_after_sales_ticket`
-- `query_refund_policy_rag`
-- `query_refund_policy`
-- `query_shipment_tracking`
-- `query_customer_tickets`
+同一审批单只能处理一次，重复审批返回 `409`。相同的 `idempotency_key` 会复用既有审批单。
 
-推荐调用逻辑：
+## 测试与评测
 
-- 订单、物流、支付、商品明细：查询 SQLite。
-- 库存、补货：查询 SQLite。
-- “这个订单能不能退”：先做结构化资格判断，再检索 RAG 政策。
-- 凭证、规则、时效、例外情况：走 `query_refund_policy_rag`。
-- 创建售后：信息齐全后创建工单。
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe scripts\check_demo_db.py --require-tools
+.\.venv\Scripts\python.exe scripts\check_rag.py
+.\.venv\Scripts\python.exe scripts\run_eval.py
+```
 
-## 数据与 RAG 说明
+当前结果：
 
-SQLite 数据库模拟：
+- `pytest`：8 项通过，覆盖事实查询、RAG 引用、追问、拒答、幂等审批、重复审批冲突、SSE 契约和评测集确定性。
+- 业务数据库验收：数据规模、19 项一致性规则和工具闭环通过。
+- RAG 验收：索引结构和政策检索用例通过。
+- 1,200 条确定性评测：路由准确率 100%、政策命中率 100%、引用覆盖率 100%、高风险护栏 100%、无依据拒答 100%。
 
-- 5,000 名客户
-- 800+ 商品 SPU
-- 2,000+ SKU
-- 20,000 订单
-- 50,000+ 订单明细
-- 3,000+ 售后工单
-- 物流轨迹、退款、换货、补偿、凭证附件等关联数据
+评测边界详见 [docs/eval-report.md](docs/eval-report.md)。这些指标衡量确定性路由、检索与审批护栏，不等同于通用 LLM 回答质量。
 
-RAG 第一阶段只使用本地 Markdown：
-
-- `backend/app/rag_docs/official/`：官方法规/规则摘要
-- `backend/app/rag_docs/internal/`：项目内部售后 SOP
-
-当前 RAG 不访问外部搜索，也不依赖在线数据集。
-
-## GitHub 上传说明
-
-本项目已忽略本地大文件和可再生成文件：
+## 项目结构
 
 ```text
-frontend/node_modules/
-frontend/.next/
-frontend/package-lock.json
-backend/app/data/*.sqlite
-backend/.env
-frontend/.env.local
+.
+├─ backend/
+│  ├─ app/
+│  │  ├─ api/                 # 可控工作流与审批 API
+│  │  ├─ copilot/             # 工作流、SQLAlchemy 状态、审计与评测
+│  │  ├─ langgraph/           # 交互式对话 Agent、工具与 RAG
+│  │  └─ rag_docs/            # 法规与内部 SOP
+│  ├─ scripts/                # 数据、索引与评测脚本
+│  └─ tests/
+├─ frontend/                  # Next.js 售后工作台
+├─ docs/eval-report.md
+├─ evals/eval_cases_1200.jsonl
+├─ docker-compose.yml
+├─ LICENSE
+└─ NOTICE
 ```
 
-所以本地可以保留依赖目录、构建缓存、SQLite 数据库和环境变量文件；正常提交不会上传这些内容。组内共享 SQLite 文件时，建议单独通过网盘、压缩包或课程平台附件传递。
+## 设计与限制
 
-## 许可与致谢
+- 演示数据库中的客户、订单、物流、商品和工单均为合成数据，不连接真实支付、物流或交易系统。
+- 本地 RAG 使用 SQLite FTS5 作为零外部依赖基线；其接口可继续替换为 Milvus 等向量检索后端。
+- 审批接口当前负责状态流转与审计，不会调用真实退款通道。
+- 生产环境应补充登录鉴权、租户隔离、限流、密钥管理、监控告警与真实业务系统适配。
 
-本项目基于 MIT License 发布。
+## 来源与许可
 
-原始项目来源：
-
-- https://github.com/hminle/langserve-assistant-ui
-- https://github.com/Yonom/assistant-ui-langgraph-fastapi
-
-原始版权声明保留在 `LICENSE` 中。本项目新增的中文电商售后场景、SQLite 演示库、RAG 知识库、工具逻辑和前端工作台由 ForeseeXZ 维护。
+本项目基于 MIT 许可项目 [ForeseeXZ/langgraph-ecommerce-customer-service-agent](https://github.com/ForeseeXZ/langgraph-ecommerce-customer-service-agent) 继续改造，保留原上游版权与许可文本。新增的工作流 API、SSE、证据核查、SQLAlchemy 状态存储、审批幂等审计、异常降级、测试及 1,200 条评测由 `luochuang` 完成。详见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。

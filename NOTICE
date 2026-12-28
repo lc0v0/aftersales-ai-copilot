@@ -17,3 +17,12 @@ business data, LangGraph tools, and OpenAI-compatible model configuration.
 The copyright for the original upstream code remains with its original
 authors. The additional modifications in this repository are attributed to
 ForeseeXZ.
+
+This repository is further adapted from:
+
+https://github.com/ForeseeXZ/langgraph-ecommerce-customer-service-agent
+
+Additional modifications in 2026 by luochuang include a controllable workflow
+API, SQLAlchemy session and audit persistence, SSE progress events, evidence
+sufficiency checks, human approval proposals with idempotency, degraded
+fallbacks, tests and a deterministic 1,200-case evaluation suite.

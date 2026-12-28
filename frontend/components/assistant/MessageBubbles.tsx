@@ -8,9 +8,9 @@ import remarkGfm from "remark-gfm";
 const MarkdownText = makeMarkdownText({ remarkPlugins: [remarkGfm] });
 
 const DEFAULT_SUGGESTIONS = [
-  "帮我查一下订单的物流状态",
+  "帮我查订单 SO20260514000023 的物流",
   "七天无理由退货需要满足什么条件？",
-  "查一下工单处理到哪一步了？",
+  "订单 SO20260514000002 还没发货，我想申请退款",
 ];
 
 const TOOL_SUGGESTION_MAP: Record<string, string[]> = {

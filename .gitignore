@@ -2,6 +2,7 @@
 ./backend/.DS_Store
 ./backend/.env
 ./frontend/.env.local
+work/
 软件工程概要设计文档草稿.md
 
 # Frontend generated artifacts

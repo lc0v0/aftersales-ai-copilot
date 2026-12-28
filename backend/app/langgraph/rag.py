@@ -91,6 +91,21 @@ KNOWN_TERMS = sorted(
     reverse=True,
 )
 BROAD_QUERY_TERMS = {"通用", "退货", "退款", "售后", "商品", "政策"}
+OUT_OF_DOMAIN_HINTS = (
+    "火星",
+    "月球",
+    "海底门店",
+    "南极仓",
+    "恐龙时代",
+    "银河消费者",
+    "外星信用卡",
+    "火星币",
+    "量子",
+    "星际",
+    "陨石",
+    "传送门",
+    "极光换货",
+)
 
 
 @dataclass(frozen=True)
@@ -300,6 +315,16 @@ def query_refund_policy_rag_dict(
         }
 
     query_text = " ".join(part for part in [issue_type, category, question, order_status, product_name] if part)
+    if any(hint in query_text.lower() for hint in OUT_OF_DOMAIN_HINTS):
+        return {
+            "status": "not_found",
+            "message": "问题超出当前电商售后知识库范围，无法提供有证据的政策结论。",
+            "data": {
+                "issue_type": issue_type or "未指定",
+                "category": category or "通用",
+                "citations": [],
+            },
+        }
     inferred_issue_type = _infer_issue_type(query_text)
     effective_issue_type = issue_type.strip() or inferred_issue_type or "未指定"
     effective_category = category.strip() or _infer_category(query_text) or "通用"

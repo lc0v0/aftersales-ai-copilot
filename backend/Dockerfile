@@ -1,21 +1,15 @@
-FROM python:3.11-slim
-
-RUN pip install poetry==1.6.1
-
-RUN poetry config virtualenvs.create false
+FROM python:3.12-slim
 
 WORKDIR /code
 
-COPY ./pyproject.toml ./README.md ./poetry.lock* ./
-
-COPY ./package[s] ./packages
-
-RUN poetry install  --no-interaction --no-ansi --no-root
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY ./app ./app
+COPY ./scripts ./scripts
 
-RUN poetry install --no-interaction --no-ansi
+RUN python scripts/generate_demo_db.py && python scripts/build_rag_index.py
 
-EXPOSE 8080
+EXPOSE 8000
 
-CMD exec uvicorn app.server:app --host 0.0.0.0 --port 8080
+CMD ["uvicorn", "app.server:app", "--host", "0.0.0.0", "--port", "8000"]
